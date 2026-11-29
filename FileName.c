@@ -27,13 +27,13 @@ int main(void)
 
     while (menu != 5)
     {
-        printf("\n================ МЕНЮ ================\n");
+        printf("\n---------------- меню ----------------\n");
         printf("1. Вычислить значение функции в точке\n");
         printf("2. Табулировать функцию на интервале\n");
         printf("3. Выполнить операцию (построить график)\n");
         printf("4. Индивидуальное задание (модуль разности max и min)\n");
         printf("5 Выход\n");
-        printf("выберите пункт меню: ");
+        printf("Выберите пункт меню: ");
         scanf("%d", &menu);
 
         if (menu == 5)
@@ -52,7 +52,7 @@ int main(void)
         printf("1 - Y(x)\n");
         printf("2 - V(x)\n");
         printf("3 - S(x)\n");
-        printf("Вваш выбор: ");
+        printf("Ваш выбор: ");
         scanf("%d", &func_choice);
 
         if (func_choice == 1) f = Y;
@@ -60,7 +60,7 @@ int main(void)
         else if (func_choice == 3) f = S;
         else
         {
-            printf("ошибка: неверный номер функции!\n");
+            printf("Ошибка: неверный номер функции!\n");
             continue;
         }
 
@@ -71,7 +71,9 @@ int main(void)
             scanf("%lf", &x);
             if (func_choice == 1 && x <= 0)
                 printf("Ошибка: для Y(x) требуется x > 0!\n");
-            else if (func_choice == 3 && x == -1)
+            else if (func_choice == 2 && x > 1 && tan(x * x - 1) < 0)
+                printf("Ошибка: для V(x) подкоренное выражение tg(x^2 - 1) < 0!\n");
+            else if (func_choice == 3 && fabs(x + 1.0) < 1e-9)
                 printf("Ошибка: для S(x) деление на ноль при x = -1!\n");
             else
                 printf("Результат: f(%.4lf) = %.6lf\n", x, f(x));
@@ -90,17 +92,17 @@ int main(void)
             printf("Введите границы графика x0 и x1: ");
             scanf("%lf %lf", &a, &b);
             if (a >= b)
-                printf("ошибка: x0 должно быть меньше x1\n");
+                printf("Ошибка: x0 должно быть меньше x1\n");
             else
                 plot(a, b, f);
             break;
 
         case 4:
-            printf("введите количество элементов массива n (от 1 до 100): ");
+            printf("Введите количество элементов массива n (от 1 до 100): ");
             scanf("%d", &n);
             if (n <= 0 || n > 100)
             {
-                printf("ошибка: некорректный размер массива!\n");
+                printf("Ошибка: некорректный размер массива!\n");
                 break;
             }
             printf("Введите %d значений массива x:\n", n);
@@ -109,7 +111,7 @@ int main(void)
                 printf("x[%d] = ", i);
                 scanf("%lf", &arr[i]);
             }
-            printf("модуль разности max и min значений функции = %.6lf\n", calculate(f, arr, n));
+            printf("Модуль разности max и min значений функции = %.6lf\n", calculate(f, arr, n));
             break;
         }
     }
@@ -119,7 +121,6 @@ int main(void)
 
 double Y(double x)
 {
-    if (x <= 0) return 0;
     return log(fabs(sqrt(pow(x, 3))));
 }
 
@@ -127,9 +128,7 @@ double V(double x)
 {
     if (x > 1)
     {
-        double t = tan(x * x - 1);
-        if (t < 0) return 0;
-        return sqrt(t);
+        return sqrt(tan(x * x - 1));
     }
     else if (x >= 0 && x <= 1)
     {
@@ -154,6 +153,22 @@ void t_rez(TFun f, double xn, double xk, double h)
     printf("\n-----------------------------\n");
     for (x = xn; x <= xk + h / 1000.0; x += h)
     {
+        if (f == Y && x <= 0)
+        {
+            printf(" x = %6.2lf,  не входит в ОДЗ\n", x);
+            continue;
+        }
+        if (f == V && x > 1 && tan(x * x - 1) < 0)
+        {
+            printf(" x = %6.2lf,  не входит в ОДЗ\n", x);
+            continue;
+        }
+        if (f == S && fabs(x + 1.0) < 1e-9)
+        {
+            printf(" x = %6.2lf,  не входит в ОДЗ\n", x);
+            continue;
+        }
+
         printf(" x = %6.2lf,  y = %10.4lf\n", x, f(x));
     }
     printf("-----------------------------\n");
@@ -164,19 +179,31 @@ void plot(double x0, double x1, TFun f)
     int SCREENW = 60, SCREENH = 25;
     char screen[60][25];
     double x, y[60];
+    int valid[60];
     double ymin = 0, ymax = 0;
     double hx, hy;
     int i, j;
     int xz, yz;
+    int first = 1;
 
     hx = (x1 - x0) / (SCREENW - 1);
     for (i = 0, x = x0; i < SCREENW; ++i, x += hx)
     {
+        valid[i] = 1;
+        if ((f == Y && x <= 0) ||
+            (f == V && x > 1 && tan(x * x - 1) < 0) ||
+            (f == S && fabs(x + 1.0) < 1e-9))
+        {
+            valid[i] = 0;
+            continue;
+        }
+
         y[i] = f(x);
-        if (i == 0)
+        if (first)
         {
             ymin = y[i];
             ymax = y[i];
+            first = 0;
         }
         if (y[i] < ymin) ymin = y[i];
         if (y[i] > ymax) ymax = y[i];
@@ -201,6 +228,7 @@ void plot(double x0, double x1, TFun f)
 
     for (i = 0; i < SCREENW; ++i)
     {
+        if (!valid[i]) continue;
         j = (int)floor((ymax - y[i]) / hy + 0.5);
         if (j >= 0 && j < SCREENH)
             screen[i][j] = '*';
@@ -219,14 +247,45 @@ double calculate(TFun prtf, double* x, int n)
 {
     int i;
     double val;
-    double min_y = prtf(x[0]);
-    double max_y = min_y;
+    double min_y = 0, max_y = 0;
+    int first = 1;
 
-    for (i = 1; i < n; i++)
+    for (i = 0; i < n; i++)
     {
+        if (prtf == Y && x[i] <= 0)
+        {
+            printf("элемент x[%d] = %.2lf не входит в ОДЗ. пропущен.\n", i, x[i]);
+            continue;
+        }
+        if (prtf == V && x[i] > 1 && tan(x[i] * x[i] - 1) < 0)
+        {
+            printf("Элемент x[%d] = %.2lf не входит в ОДЗ, пропущен.\n", i, x[i]);
+            continue;
+        }
+        if (prtf == S && fabs(x[i] + 1.0) < 1e-9)
+        {
+            printf("Элемент x[%d] = %.2lf не входит в ОДЗю пропущен.\n", i, x[i]);
+            continue;
+        }
+
         val = prtf(x[i]);
-        if (val < min_y) min_y = val;
-        if (val > max_y) max_y = val;
+        if (first)
+        {
+            min_y = val;
+            max_y = val;
+            first = 0;
+        }
+        else
+        {
+            if (val < min_y) min_y = val;
+            if (val > max_y) max_y = val;
+        }
+    }
+
+    if (first)
+    {
+        printf("ошибка:ни один элемент массива не входит в ОДЗ!\n");
+        return 0;
     }
 
     return fabs(max_y - min_y);
